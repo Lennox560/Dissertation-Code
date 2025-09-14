@@ -1,0 +1,104 @@
+Dataset Base
+
+#1
+XGBEstimatorsList = 100
+    XGBDepthList = 2
+    min_samples_split = 10
+    min_samples_leaf = 1
+    max_features = "sqrt"
+    replacement = True
+    bootstrap_features = True
+    sampling_strategy = 0.75
+    calibrationType = "isotonic"
+
+#2
+XGBEstimatorsList = 128
+    XGBDepthList = 9
+    min_samples_split = 10
+    min_samples_leaf = 10
+    max_features = "log2"
+    replacement = True
+    bootstrap_features = True
+    sampling_strategy = "auto"
+    calibrationType = "sigmoid"
+
+#3
+XGBEstimatorsList = 128
+    XGBDepthList = 6
+    min_samples_split = 10
+    min_samples_leaf = 10
+    max_features = "sqrt"
+    replacement = True
+    bootstrap_features = True
+    sampling_strategy = "auto"
+    calibrationType = "sigmoid"
+
+Dataset Version Base + Rolling Windows
+
+#1
+XGBEstimatorsList = 500
+    XGBDepthList = 9
+    min_samples_split = 5
+    min_samples_leaf = 1
+    max_features = None
+    replacement = True
+    bootstrap_features = True
+    sampling_strategy = 0.75
+    calibrationType = "sigmoid"
+
+#2
+XGBEstimatorsList = 128
+    XGBDepthList = 9
+    min_samples_split = 2
+    min_samples_leaf = 5
+    max_features = None
+    replacement = False
+    bootstrap_features = False
+    sampling_strategy = "auto"
+    calibrationType = "sigmoid"
+
+#3
+XGBEstimatorsList = 100
+    XGBDepthList = 3
+    min_samples_split = 2
+    min_samples_leaf = 10
+    max_features = None
+    replacement = False
+    bootstrap_features = False
+    sampling_strategy = 0.75
+    calibrationType = "sigmoid"
+
+Dataset Version Base + Rolling Windows + Ratios
+
+#1
+XGBEstimatorsList = 256
+    XGBDepthList = 6
+    min_samples_split = 5
+    min_samples_leaf = 5
+    max_features = None
+    replacement = False
+    bootstrap_features = True
+    sampling_strategy = 0.75
+    calibrationType = "sigmoid"
+
+#2
+XGBEstimatorsList = 128
+    XGBDepthList = 9
+    min_samples_split = 2
+    min_samples_leaf = 5
+    max_features = "log2"
+    replacement = False
+    bootstrap_features = True
+    sampling_strategy = 0.75
+    calibrationType = "sigmoid"
+
+#3
+XGBEstimatorsList = 128
+    XGBDepthList = 6
+    min_samples_split = 5
+    min_samples_leaf = 5
+    max_features = "sqrt"
+    replacement = True
+    bootstrap_features = False
+    sampling_strategy = 0.75
+    calibrationType = "sigmoid"

@@ -1,0 +1,69 @@
+#Smote
+Dataset Base
+
+#1
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 0.75,
+        "resampler": "SMOTE"
+#2
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 1.0,
+        "resampler": "SMOTE"
+
+#3
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [3],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 1.0,
+        "resampler": "SMOTE"
+
+Dataset Version Base + Rolling Windows
+
+#1
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 0.75,
+        "resampler": "SMOTE"
+
+#2
+"XGBEstimatorsList": [512],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 0.75,
+        "resampler": "SMOTE"
+
+#3
+"XGBEstimatorsList": [512],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 1.0,
+        "resampler": "SMOTE"
+
+Dataset Version Base + Rolling Windows + Ratios
+
+#1
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [3],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 0.75,
+        "resampler": "SMOTE"
+
+#2
+ "XGBEstimatorsList": [512],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 5,
+        "smote_sampling_strategy": 0.75,
+        "resampler": "SMOTE"
+
+#3
+"XGBEstimatorsList": [512],
+        "XGBDepthList": [2],
+        "smote_k_neighbors": 10,
+        "smote_sampling_strategy": 0.75,
+        "resampler": "SMOTE"
+

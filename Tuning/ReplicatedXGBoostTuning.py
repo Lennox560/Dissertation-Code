@@ -1,0 +1,608 @@
+import os
+import pandas as pd
+import xgboost as xgb
+import numpy as np
+import random
+import csv
+import matplotlib.pyplot as plt
+import sklearn.metrics as metrics
+from os import path
+from sklearn.model_selection import cross_val_score
+from sklearn.calibration import CalibratedClassifierCV, calibration_curve
+from sklearn.metrics import roc_auc_score, confusion_matrix
+from types import SimpleNamespace
+from sklearn.base import BaseEstimator, ClassifierMixin
+
+#This version would be considered using resampling and XGBoost
+
+
+# A simple container for estimator tags.
+class TagContainer:
+    pass
+
+
+# Helper container to hold tags with attribute access.
+class TagWrapper:
+    def __init__(self, tags):
+        self.__dict__.update(tags)
+
+
+class FrozenEstimator(BaseEstimator, ClassifierMixin):
+    def __init__(self, estimator):
+        self.estimator = estimator
+        self._estimator_type = "classifier"  # ensures it's treated as a classifier
+
+    def fit(self, X, y=None):
+        # Do nothing; assume estimator is already fitted.
+        return self
+
+    def predict(self, X):
+        return self.estimator.predict(X)
+
+    def predict_proba(self, X):
+        return self.estimator.predict_proba(X)
+
+    def decision_function(self, X):
+        if hasattr(self.estimator, "decision_function"):
+            return self.estimator.decision_function(X)
+        else:
+            # For binary classification, fallback:
+            return self.estimator.predict_proba(X)[:, 1]
+
+    @property
+    def classes_(self):
+        return self.estimator.classes_
+
+    def __sklearn_tags__(self):
+        # Return a SimpleNamespace with the necessary attributes.
+        return SimpleNamespace(estimator_type="classifier",
+                               requires_fit=False,
+                               input_tags=SimpleNamespace(sparse=False))
+
+
+# Calculate performance measurements between predicted y_prob values and ground truth y_test values.
+def getPerformanceMeasurements(y_test, y_prob, in_thresh):
+    if in_thresh == -1:
+        cm = confusion_matrix(y_test, y_prob >= 0.5)
+    else:
+        cm = confusion_matrix(y_test, y_prob >= in_thresh)
+
+    TP = cm[1][1]
+    FN = cm[1][0]
+    FP = cm[0][1]
+    TN = cm[0][0]
+
+    if (TP + FP) == 0 or (TP + FN) == 0 or ((TN + FP) == 0) or (TN + FN) == 0:
+        PR = 0
+        mcc = 0
+    else:
+        PR = TP / (TP + FP)
+        mcc = ((TP * TN) - (FP * FN)) / (np.sqrt((TP + FP) * (TP + FN) * (TN + FP) * (TN + FN)))
+
+    RE = TP / (TP + FN)
+    SP = TN / (TN + FP)
+    acc = (TP + TN) / (TP + FP + FN + TN)
+    F05 = getFScore(0.5, PR, RE)
+    F1 = getFScore(1, PR, RE)
+    F2 = getFScore(2, PR, RE)
+
+    return PR, RE, SP, F1, F2, acc, mcc, cm, TP, FP, TN, FN
+
+
+# Perform z-score normalization for a given athlete id.
+def normalize2(row, mean_df, std_df, athlete_id):
+    mu = mean_df.loc[athlete_id]
+    su = std_df.loc[athlete_id]
+    z = (row - mu) / su
+    return z
+
+
+# Calculate the means and standard deviations of all healthy events per athlete.
+def getMeanStd(data):
+    mean = data[data['injury'] == 0].groupby('Athlete ID').mean()
+    std = data[data['injury'] == 0].groupby('Athlete ID').std()
+    std.replace(to_replace=0.0, value=0.01, inplace=True)
+    return mean, std
+
+
+# Calculate the F-score for a given beta value.
+def getFScore(beta, PR, RE):
+    if PR == 0 and RE == 0:
+        return 0
+    else:
+        return (1 + (beta * beta)) * (PR * RE) / ((beta * beta * PR) + RE)
+
+
+# Calculate required statistical results.
+def getStats(y_test, y_pred, y_prob, in_thresh, show):
+    auc = roc_auc_score(y_test, y_prob)
+
+    fpr = np.linspace(0, 1, 101)
+    fpr_org, tpr_org, threshold = metrics.roc_curve(y_test, y_prob)
+    tpr = np.interp(fpr, fpr_org, tpr_org)
+
+    if not in_thresh:
+        n_thresh = len(threshold)
+        prlist = np.zeros(n_thresh)
+        relist = np.zeros(n_thresh)
+        acclist = np.zeros(n_thresh)
+        mcclist = np.zeros(n_thresh)
+        F2list = np.zeros(n_thresh)
+        F1list = np.zeros(n_thresh)
+        SPlist = np.zeros(n_thresh)
+        for th in np.arange(n_thresh):
+            prlist[th], relist[th], SPlist[th], F1list[th], F2list[th], acclist[th], mcclist[
+                th], cm, TP, FP, TN, FN = getPerformanceMeasurements(y_test, y_prob, threshold[th])
+
+        idx = np.argmin(np.abs(np.array(relist) - np.array(SPlist)))
+        best_test_thresh = threshold[idx]
+
+        PR, RE, SP, F1, F2, acc, mcc, cm, TP, FP, TN, FN = getPerformanceMeasurements(y_test, y_prob, best_test_thresh)
+        stats = {"thresh": best_test_thresh, "auc": auc, "fpr": fpr, "tpr": tpr, "cm": cm}
+    else:
+        PR, RE, SP, F1, F2, acc, mcc, cm, TP, FP, TN, FN = getPerformanceMeasurements(y_test, y_prob, in_thresh)
+        stats = {"thresh": in_thresh, "auc": auc, "fpr": fpr, "tpr": tpr, "cm": cm}
+
+    return stats
+
+
+# Load the dataset from an Excel file.
+def loadData():
+    # Since only the day approach is used, always load the day approach file.
+    df = pd.read_excel("day_approach_maskedID_timeseries.xlsx")
+    return df
+
+
+# Train an XGBoost model with the given training data and calibrate with X_val.
+# After your imports, define FrozenEstimator as above.
+
+def trainModel(params, dftrain, X_val, mean, std, calibrate):
+    y_train = np.array(dftrain['injury']).astype(int)
+    y_val = np.array(X_val['injury']).astype(int)
+
+    data_train = dftrain.drop(columns=['injury', 'Date'])
+    data_val = X_val.drop(columns=['injury', 'Date'])
+
+    # Apply normalization to the training and validation sets.
+    data_train = data_train.apply(lambda x: normalize2(x, mean, std, x['Athlete ID']), axis=1)
+    data_val = data_val.apply(lambda x: normalize2(x, mean, std, x['Athlete ID']), axis=1)
+
+    X_train = data_train.drop(columns=['injury', 'Date', 'Athlete ID'], errors='ignore').to_numpy()
+    X_val = data_val.drop(columns=['injury', 'Date', 'Athlete ID'], errors='ignore').to_numpy()
+
+    model = xgb.XGBClassifier(
+        objective="binary:logistic",
+        max_depth=params['xgb_max_depth'],
+        n_estimators=params['xgb_n_estimators'],
+        learning_rate=params['xgb_learning_rate'],
+        subsample=params['xgb_subsample'],
+        colsample_bytree=params['xgb_colsample_bytree'],
+        gamma=params['xgb_gamma'],
+        reg_alpha=params['xgb_reg_alpha'],
+        reg_lambda=params['xgb_reg_lambda'],
+        importance_type="total_gain",
+        eval_metric="auc",
+        use_label_encoder=False,
+        verbosity=0
+    )
+    model.fit(X_train, y_train)
+
+    # Wrap the fitted model:
+    frozen_model = FrozenEstimator(model)
+    calib_model = CalibratedClassifierCV(frozen_model, method=calibrate, cv="prefit")
+    calib_model.fit(X_val, y_val)
+
+    return model, calib_model, X_val, y_val
+
+
+# Sample with replacement a balanced subset from the training data.
+def getBalancedSubset(X_train, samplesPerClass):
+    healthySet = pd.DataFrame()
+    unhealthySet = pd.DataFrame()
+
+    stats = X_train[['Athlete ID', 'injury']].groupby(['Athlete ID', 'injury']).size().reset_index(name='counts')
+    stats = stats.groupby('Athlete ID').size().reset_index(name='counts')
+    stats = stats[stats['counts'] >= 2]
+    athleteList = stats['Athlete ID'].unique()
+
+    samplesPerAthlete = int(np.floor(samplesPerClass) / len(athleteList))
+
+    for athlete in athleteList:
+        sample_unhealthy = X_train[(X_train['Athlete ID'] == athlete) & (X_train['injury'] == 0)].sample(
+            samplesPerAthlete, replace=True)
+        sample_healthy = X_train[(X_train['Athlete ID'] == athlete) & (X_train['injury'] == 1)].sample(
+            samplesPerAthlete, replace=True)
+        unhealthySet = pd.concat([unhealthySet, sample_unhealthy])
+        healthySet = pd.concat([healthySet, sample_healthy])
+
+    balancedSet = pd.concat([healthySet, unhealthySet])
+    return balancedSet
+
+
+# Apply the bagging approach to new test data.
+def applyBagging(modelList, X_test, X_test_means, X_test_std, best_train_thresh, train_auc_list, filename):
+    y_predList = pd.DataFrame()
+    y_probList = pd.DataFrame()
+    fprList = pd.DataFrame()
+    tprList = pd.DataFrame()
+    auc_test_list = []
+
+    y_test = np.array(X_test['injury']).astype(int)
+    X_test = X_test.drop(columns=['injury', 'Date'])
+    X_test = X_test.apply(lambda x: normalize2(x, X_test_means, X_test_std, x['Athlete ID']), axis=1)
+    X_test = X_test.drop(columns=['injury', 'Date', 'Athlete ID'], errors='ignore').to_numpy()
+
+    for idx, model in enumerate(modelList):
+        y_pred, y_prob = predictValues(X_test, model)
+        indices = np.where(np.array(y_pred) != None)
+        y_test_mod = np.array(y_test)[indices].astype(int)
+        y_pred_mod = np.array(y_pred)[indices].astype(int)
+        y_prob_mod = np.array(y_prob)[indices]
+        y_predList['bag %d' % (idx + 1)] = y_pred_mod
+        y_probList['bag %d' % (idx + 1)] = y_prob_mod
+
+        stats = getStats(y_test_mod, y_pred_mod, y_prob_mod, 0.5, False)
+        fprList['bag %d' % (idx + 1)] = stats["fpr"]
+        tprList['bag %d' % (idx + 1)] = stats["tpr"]
+        auc_test_list.append(stats["auc"])
+
+    y_prob_mean = y_probList.mean(axis=1)
+    y_pred_mode = y_predList.mode(axis=1)
+
+    plotCalibrationCurve(y_test, y_prob_mean, filename)
+
+    val_stats = getStats(np.array(y_test).astype(int), np.array(y_pred_mode).astype(int), np.array(y_prob_mean),
+                         best_train_thresh, True)
+    return val_stats["thresh"], val_stats["auc"], fprList.mean(axis=1), tprList.mean(axis=1), val_stats["cm"]
+
+
+# Plot a calibration curve with the given y_test and y_pred values.
+def plotCalibrationCurve(y_test, y_pred, filename):
+    fig = plt.figure(1, figsize=(10, 10))
+    fraction_of_positives, mean_predicted_value = calibration_curve(y_test, y_pred, n_bins=10, strategy='quantile')
+
+    plt.plot(mean_predicted_value, fraction_of_positives, "s-", label="XGBoost")
+    plt.plot([0, 1], [0, 1], ls="--", c="0.3")
+    plt.ylabel("Fraction of Positives")
+    plt.xlabel("Predicted Probability")
+    plt.ylim([-0.05, 1.05])
+    plt.xlim([-0.05, 1.05])
+    plt.legend(loc="lower right")
+    plt.title('Calibration plots  (reliability curve)')
+    plt.savefig(filename)
+    plt.close()
+
+
+# Organise data to be written to a CSV file.
+def getVariablesForPrint(val_cm, test_cm):
+    test_TP = test_cm[1][1]
+    test_FN = test_cm[1][0]
+    test_FP = test_cm[0][1]
+    test_TN = test_cm[0][0]
+    val_TP = val_cm[1][1]
+    val_FN = val_cm[1][0]
+    val_FP = val_cm[0][1]
+    val_TN = val_cm[0][0]
+
+    val_RE = val_TP / (val_TP + val_FN)
+    test_RE = test_TP / (test_TP + test_FN)
+    val_SP = val_TN / (val_TN + val_FP)
+    test_SP = test_TN / (test_TN + test_FP)
+
+    results = {"val_RE": val_RE,
+               "val_SP": val_SP,
+               "val_TP": val_TP,
+               "val_FP": val_FP,
+               "val_TN": val_TN,
+               "val_FN": val_FN,
+               "test_RE": test_RE,
+               "test_SP": test_SP,
+               "test_TP": test_TP,
+               "test_FP": test_FP,
+               "test_TN": test_TN,
+               "test_FN": test_FN
+               }
+    return results
+
+
+# Apply the given model to test data.
+def predictValues(data_test, model):
+    y_pred = model.predict(data_test)
+    y_prob = model.predict_proba(data_test)
+    return y_pred, y_prob[:, 1]
+
+def getOptimalThreshold(y_true, y_prob):
+    y_true = np.ravel(y_true)
+    thresholds = np.linspace(0, 1, 101)
+    best_f1 = 0
+    best_thresh = 0.5
+    for thresh in thresholds:
+        y_pred = (y_prob >= thresh).astype(int).ravel()
+        f1 = metrics.f1_score(y_true, y_pred)
+        if f1 > best_f1:
+            best_f1 = f1
+            best_thresh = thresh
+    return best_thresh, best_f1
+
+# Run experiment with given parameters and approach.
+def runExperiment(params, approach, exp, dataEx):
+    outdir = f"{approach}_{params['samplesPerClass']}"
+
+    # Load dataset.
+    df = dataEx
+    athletes = sorted(list(df['Athlete ID'].unique()))
+
+    # Choose the last N athletes as the test set.
+    test_athletes = athletes[-params["nTestAthletes"]:]
+    X_test = df[df['Athlete ID'].isin(test_athletes)]
+    X_test_means, X_test_std = getMeanStd(X_test)
+
+    # Set training data for all other athletes.
+    X_trainval = df[~df['Athlete ID'].isin(test_athletes)]
+    X_train_means, X_train_std = getMeanStd(X_trainval)
+    X_trainval_org = X_trainval.copy()
+
+    modelList = []
+    featureRanking = pd.DataFrame()
+    aucList = np.zeros(params["nbags"])
+    best_train_thresh = np.zeros(params["nbags"])
+
+    # Run bagging approach.
+    X_valorg = getBalancedSubset(X_trainval_org, params["samplesPerClass"])
+    y_val_probList = pd.DataFrame()
+
+    for bag in np.arange(params["nbags"]):
+        X_train_bag = getBalancedSubset(X_trainval_org, params["samplesPerClass"])
+        model, calib_model, X_val, y_val = trainModel(params, X_train_bag, X_valorg, X_train_means, X_train_std,
+                                                      params["calibrationType"])
+        modelList.append(calib_model)
+
+        y_val_prob = calib_model.predict_proba(X_val)
+        plotCalibrationCurve(y_val, y_val_prob[:, 1], f'./{outdir}/calibrate_{exp}_{bag}.pdf')
+        y_val_probList[f"Bag {bag}"] = y_val_prob[:, 1]
+        featureRanking[f"Bag {bag}"] = model.feature_importances_
+
+    plotCalibrationCurve(y_val, y_val_probList.mean(axis=1), f'./{outdir}/calibrate_bagging_{exp}.pdf')
+    y_prediction = y_val_probList.mean(axis=1)
+
+    outValBaggingFilename = f"./{outdir}/valbagging.csv"
+    if path.exists(outValBaggingFilename):
+        with open(outValBaggingFilename, 'a', newline='') as file:
+            writer = csv.writer(file)
+            for idx in range(len(y_val)):
+                writer.writerow([outdir, exp, y_val[idx], y_prediction[idx]])
+    else:
+        with open(outValBaggingFilename, 'w', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(["Desc", "Exp", "Y_Val", "Y_Pred"])
+            for idx in range(len(y_val)):
+                writer.writerow([outdir, exp, y_val[idx], y_prediction[idx]])
+
+
+    optimal_thresh, best_f1 = getOptimalThreshold(y_val, y_prediction)
+    print("Optimal Threshold on Validation:", optimal_thresh)
+    print("Best F1 Score:", best_f1)
+
+    # Optionally, you can generate validation and test performance using applyBagging.
+    val_thresh, val_auc, val_fpr, val_tpr, val_cm = applyBagging(
+        modelList, X_valorg, X_train_means, X_train_std, optimal_thresh, aucList,
+        f'./{outdir}/calibrate_validation_{exp}.pdf'
+    )
+
+    test_thresh, test_auc, test_fpr, test_tpr, test_cm = applyBagging(
+        modelList, X_test, X_test_means, X_test_std, optimal_thresh, aucList,
+        f'./{outdir}/calibrate_test_{exp}.pdf'
+    )
+
+    results = getVariablesForPrint(val_cm, test_cm)
+    writeResults(outdir, results, params, exp, test_thresh, test_auc, val_auc)
+
+    aggFeatureRanking = featureRanking.sum(axis=1)
+    return aggFeatureRanking, X_train_bag.columns, val_fpr, val_tpr, val_auc, test_fpr, test_tpr, test_auc, y_val, y_prediction
+
+
+# Write results to a CSV file.
+def writeResults(outdir, results, params, exp, test_thresh, test_auc, val_auc):
+    resultsFilename = f"./{outdir}/results.csv"
+    injuries = results["val_TP"] + results["val_FN"]
+    noninjuries = results["val_TN"] + results["val_FP"]
+
+    if path.exists(resultsFilename):
+        with open(resultsFilename, 'a', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow([
+                params["nTestAthletes"], params["nbags"], exp, injuries, noninjuries, test_thresh,
+                val_auc, results["val_RE"], results["val_SP"], results["val_TP"], results["val_FP"],
+                results["val_TN"], results["val_FN"], test_auc, results["test_RE"], results["test_SP"],
+                results["test_TP"], results["test_FP"], results["test_TN"], results["test_FN"],
+                params["xgb_max_depth"], params["xgb_n_estimators"],
+                params["xgb_learning_rate"], params["xgb_subsample"],
+                params["xgb_colsample_bytree"], params["xgb_gamma"],
+                params["xgb_reg_alpha"], params["xgb_reg_lambda"]
+            ])
+    else:
+        with open(resultsFilename, 'w', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow([
+                "N", "nbags", "exp", "injuries", "non-injuries", "thresh", "Val_AUC", "Val_RE",
+                "Val_SP", "Val_TP", "Val_FP", "Val_TN", "Val_FN", "Test_AUC", "Test_RE",
+                "Test_SP", "Test_TP", "Test_FP", "Test_TN", "Test_FN",
+                # XGB hyper-params
+                "xgb_max_depth", "xgb_n_estimators", "xgb_learning_rate",
+                "xgb_subsample", "xgb_colsample_bytree", "xgb_gamma",
+                "xgb_reg_alpha", "xgb_reg_lambda"
+            ])
+            writer.writerow([
+                params["nTestAthletes"], params["nbags"], exp, injuries, noninjuries, test_thresh,
+                val_auc, results["val_RE"], results["val_SP"], results["val_TP"], results["val_FP"],
+                results["val_TN"], results["val_FN"], test_auc, results["test_RE"], results["test_SP"],
+                results["test_TP"], results["test_FP"], results["test_TN"], results["test_FN"],
+                params["xgb_max_depth"], params["xgb_n_estimators"],
+                params["xgb_learning_rate"], params["xgb_subsample"],
+                params["xgb_colsample_bytree"], params["xgb_gamma"],
+                params["xgb_reg_alpha"], params["xgb_reg_lambda"]
+            ])
+# Plot the ROC curve and save to a file.
+def plotROC(val_fpr, val_tpr, val_auc, test_fpr, test_tpr, test_auc, filename):
+    linewidth = 2
+    plt.figure(figsize=(20, 10))
+    plt.plot(val_fpr, val_tpr, color='darkorange', lw=linewidth, label=f'Validation (AUC = {val_auc:0.4f})')
+    plt.plot(test_fpr, test_tpr, color='darkgreen', lw=linewidth, label=f'Test (AUC = {test_auc:0.4f})')
+    plt.plot([0, 1], [0, 1], color='navy', lw=linewidth, linestyle='--')
+    plt.xlim([0.0, 1.0])
+    plt.ylim([0.0, 1.05])
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    plt.legend(loc="lower right")
+    plt.savefig(filename)
+    plt.close()
+
+
+def main():
+    params = {
+        "nTestAthletes": 10,  # Number of last athletes used as test set.
+        "nbags": 9,  # Number of XGBoost models.
+        "calibrationType": "sigmoid",  # Calibration type (Platt scaling).
+        "nExp": 150,  # Number of experiments to run.
+        "samplesPerClass": 2048,  # Injury and non-injury samples for training.
+        "approachList": ["day"],  # Only the day approach is supported.
+        "XGBEstimatorsList": [256, 512],#not used
+        "XGBDepthList": [2, 3], #not used
+
+        "xgb_max_depth": random.choice([3, 5, 7, 9, 11]),
+        "xgb_n_estimators": random.choice([100, 500]),
+        "xgb_learning_rate": random.choice([0.01, 0.05, 0.1]),
+        "xgb_subsample": random.choice([0.5, 0.7, 1.0]),
+        "xgb_colsample_bytree": random.choice([0.5, 0.7, 1.0]),
+        "xgb_gamma": random.choice([0, 1, 5]), #5
+        "xgb_reg_alpha": random.choice([0, 0.1, 1.0]),
+        "xgb_reg_lambda": random.choice([1.0, 10.0, 100.0]),
+    }
+
+    val_fprList = pd.DataFrame()
+    val_tprList = pd.DataFrame()
+    test_fprList = pd.DataFrame()
+    test_tprList = pd.DataFrame()
+    val_auc = np.zeros(params["nExp"])
+    test_auc = np.zeros(params["nExp"])
+
+    dataEx = loadData()
+
+    y_val = [[0] * params["nExp"] for _ in range(len(params["approachList"]))]
+    y_prediction = [[0] * params["nExp"] for _ in range(len(params["approachList"]))]
+
+    for approachidx, approach in enumerate(params["approachList"]):
+        dirname = f'{approach}_{params["samplesPerClass"]}'
+        if not os.path.isdir(dirname):
+            os.mkdir(dirname)
+
+        for exp in np.arange(0, params["nExp"]):
+            params = {
+                "nTestAthletes": 10,  # Number of last athletes used as test set.
+                "nbags": 9,  # Number of XGBoost models.
+                "calibrationType": "sigmoid",  # Calibration type (Platt scaling).
+                "nExp": 150,  # Number of experiments to run.
+                "samplesPerClass": 2048,  # Injury and non-injury samples for training.
+                "approachList": ["day"],  # Only the day approach is supported.
+                "XGBEstimatorsList": [256, 512],
+                "XGBDepthList": [2, 3],
+
+                # --- XGBoost (best from pruned search) ---
+                "xgb_max_depth": random.choice([3, 5, 7, 9, 11]),  # removed 9, 11
+                "xgb_n_estimators": random.choice([100, 500, 1000]),  # 1000
+                "xgb_learning_rate": random.choice([0.01, 0.05, 0.1]),  # 0.1
+                "xgb_subsample": random.choice([0.5, 0.7, 1.0]),  # 1.0
+                "xgb_colsample_bytree": random.choice([0.5, 0.7, 1.0]),  # 1.0
+                "xgb_gamma": random.choice([0, 1, 5]),  # 5
+                "xgb_reg_alpha": random.choice([0, 0.1, 1.0]),  # 1.0
+                "xgb_reg_lambda": random.choice([1.0, 10.0, 100.0]),  # 100
+            }
+
+            print(f"Approach = {approach}, N = {params['nTestAthletes']}, nbags = {params['nbags']}, exp = {exp + 1}")
+            print(f"xgb_max_depth = {params['xgb_max_depth']}, \n n_estimators = {params['xgb_n_estimators']}, \nxgb_learning_rate = {params['xgb_learning_rate']},"
+                  f"\nxgb_subsample = {params['xgb_subsample']},"
+                  f"\nxgb_colsample_bytree = {params['xgb_colsample_bytree']},"
+                  f"\nxgb_gamma = {params['xgb_gamma']},"
+                  f"\nxgb_reg_alpha = {params['xgb_reg_alpha']},"
+                  f"\nxgb_reg_lambda = {params['xgb_reg_lambda']}")
+            featureRanking, featureNames, val_fpr, val_tpr, val_auc[exp], test_fpr, test_tpr, test_auc[exp], \
+            y_val[approachidx][exp], y_prediction[approachidx][exp] = runExperiment(params, approach, exp, dataEx)
+            print(val_auc)
+            print(test_auc)
+            if not path.exists(f"./{approach}_{params['samplesPerClass']}/featureranking.csv"):
+                with open(f'./{approach}_{params["samplesPerClass"]}/featureranking.csv', 'w', newline='') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(featureNames)
+
+            val_fprList[f'exp {exp}'] = val_fpr
+            val_tprList[f'exp {exp}'] = val_tpr
+            test_fprList[f'exp {exp}'] = test_fpr
+            test_tprList[f'exp {exp}'] = test_tpr
+
+            if exp == 0:
+                aggFeatureRanking = featureRanking
+            else:
+                aggFeatureRanking = aggFeatureRanking.add(featureRanking)
+
+        plotROC(
+            val_fprList.mean(axis=1),
+            val_tprList.mean(axis=1),
+            np.mean(val_auc),
+            test_fprList.mean(axis=1),
+            test_tprList.mean(axis=1),
+            np.mean(test_auc),
+            f'./{approach}_{params["samplesPerClass"]}/N={params["nTestAthletes"]}_nbags={params["nbags"]}_ROC.pdf'
+        )
+
+        aggFeatureRanking = aggFeatureRanking.div(aggFeatureRanking.sum())
+        with open(f'./{approach}_{params["samplesPerClass"]}/featureranking.csv', 'a', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(aggFeatureRanking)
+
+        rank = np.argsort(aggFeatureRanking)
+        featureNames = [col for col in featureNames if col not in {'injury', 'Date', 'Athlete ID'}]
+        featureNames = [featureNames[i] for i in rank]
+
+        plt.figure(figsize=(20, 10))
+        plt.barh(np.arange(20), aggFeatureRanking[rank[len(rank) - 20:len(rank)]])
+        plt.yticks(np.arange(20), featureNames[len(featureNames) - 20:])
+        plt.savefig(
+            f"./{approach}_{params['samplesPerClass']}/N={params['nTestAthletes']}_nbags={params['nbags']}_featureranking.pdf")
+        plt.close()
+
+    print("Plotting the calibration curves")
+    plt.figure(100, figsize=(10, 10))
+    colorlist = ["darkorange", "darkgreen"]
+
+    for approachidx, approach in enumerate(params["approachList"]):
+        fraction_of_positives_list = []
+        mean_predicted_value_list = []
+
+        for exp in np.arange(0, params["nExp"]):
+            fraction_of_positives, mean_predicted_value = calibration_curve(
+                y_val[approachidx][exp], y_prediction[approachidx][exp], n_bins=10, strategy='quantile'
+            )
+            fraction_of_positives_list.append(fraction_of_positives)
+            mean_predicted_value_list.append(mean_predicted_value)
+
+        plt.plot(
+            np.mean(mean_predicted_value_list, axis=0),
+            np.mean(fraction_of_positives_list, axis=0),
+            "s-",
+            color=colorlist[approachidx],
+            ls="-",
+            label=f"{approach}, {params['calibrationType']}"
+        )
+
+        plt.plot([0, 1], [0, 1], ls="-", c="0.3")
+        plt.ylabel("Fraction of positives")
+        plt.xlabel("Predicted Probability")
+        plt.ylim([-0.05, 1.05])
+        plt.xlim([-0.05, 1.05])
+        plt.legend(loc="lower right")
+        plt.title('Calibration plots  (reliability curve)')
+    plt.savefig("calibration.pdf")
+    plt.close()
+
+
+main()

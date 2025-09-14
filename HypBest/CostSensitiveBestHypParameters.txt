@@ -1,0 +1,58 @@
+Dataset Base
+Best 1
+
+"XGBEstimatorsList": [512],
+        "XGBDepthList": [4],
+        "weight_value": 2,
+        "weighting_strategy": "scale_pos_weight"
+
+Best 2
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [3],
+        "weight_value": 1,
+        "weighting_strategy": "balanced_sklearn"
+
+Best 3
+"XGBEstimatorsList": [256],
+        "XGBDepthList": [3],
+        "weight_value": 3,
+        "weighting_strategy": "balanced_sklearn"
+
+Dataset Version Base + Rolling Windows
+
+Best 1
+"n_estimators": 512,
+        "max_depth": 4,
+        "weight_value": 1,
+        "weighting_strategy": "scale_pos_weight"
+Best 2
+"n_estimators": 512,
+        "max_depth": 4,
+        "weight_value": 1,
+        "weighting_strategy": "sample_weight_fixed"
+
+Best 3
+"n_estimators": 512,
+        "max_depth": 4,
+        "weight_value": 2,
+        "weighting_strategy": "sample_weight_fixed"
+
+Dataset Version Base + Rolling Windows + Ratios
+
+Best 1
+"n_estimators": 512,
+        "max_depth": 4,
+        "weight_value": 2,
+        "weighting_strategy": "sample_weight_fixed"
+
+Best 2
+"n_estimators": 512,
+        "max_depth": 4,
+        "weight_value": 1,
+        "weighting_strategy": "scale_pos_weight"
+
+Best 3
+"n_estimators": 512,
+        "max_depth": 4,
+        "weight_value": 1,
+        "weighting_strategy": "sample_weight_fixed"

@@ -1,0 +1,227 @@
+Dataset Base
+
+Best1
+# XGB
+        "xgb_max_depth": 7,
+        "xgb_n_estimators": 100,
+        "xgb_learning_rate": 0.05,
+        "xgb_subsample": 1.0,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 0.0,
+        "xgb_reg_lambda": 100.0,
+
+        # LSTM
+        "lstm_hidden_dim": 171,
+        "lstm_num_layers": 2,
+        "lstm_dropout": 0.3,
+        "lstm_learning_rate": 5.471131752411027e-06,
+        "lstm_input_noise": 0.4754490919343868,
+        "lstm_batch_size": 128,
+        "lstm_epochs": 20,
+        "lstm_patience": 3,
+
+        # SVM
+        "svm_C": 2.0,
+        "svm_gamma": 0.000488281,
+
+Best 2
+# XGB
+        "xgb_max_depth": 7,
+        "xgb_n_estimators": 100,
+        "xgb_learning_rate": 0.05,
+        "xgb_subsample": 1.0,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 0.0,
+        "xgb_reg_lambda": 100.0,
+
+        # LSTM
+        "lstm_hidden_dim": 171,
+        "lstm_num_layers": 2,
+        "lstm_dropout": 0.3,
+        "lstm_learning_rate": 5.47e-06,
+        "lstm_input_noise": 0.475449092,
+        "lstm_batch_size": 128,
+        "lstm_epochs": 20,
+        "lstm_patience": 3,
+
+        # SVM
+        "svm_C": 2.0,
+        "svm_gamma": 0.000488281,
+
+Best 3
+# XGB
+        "xgb_max_depth": 3,
+        "xgb_n_estimators": 100,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.5,
+        "xgb_colsample_bytree": 1.0,
+        "xgb_gamma": 0,
+        "xgb_reg_alpha": 0.1,
+        "xgb_reg_lambda": 100.0,
+
+        # LSTM
+        "lstm_hidden_dim": 23,
+        "lstm_num_layers": 2,
+        "lstm_dropout": 0.2,
+        "lstm_learning_rate": 9.12e-06,
+        "lstm_input_noise": 0.698904185,
+        "lstm_batch_size": 32,
+        "lstm_epochs": 20,
+        "lstm_patience": 3,
+
+        # SVM
+        "svm_C": 8.0,
+        "svm_gamma": 0.0078125,
+
+Dataset Version Base + Rolling Windows
+
+Best 1
+# XGB
+        "xgb_max_depth": 5,
+        "xgb_n_estimators": 1000,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.5,
+        "xgb_colsample_bytree": 0.7,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 0.1,
+        "xgb_reg_lambda": 10.0,
+
+        # LSTM
+        "lstm_hidden_dim": 29,
+        "lstm_num_layers": 1,
+        "lstm_dropout": 0.2,
+        "lstm_learning_rate": 1.24137e-4,
+        "lstm_input_noise": 0.082987831,
+        "lstm_batch_size": 32,
+        "lstm_epochs": 20,
+        "lstm_patience": 3,
+
+        # SVM
+        "svm_C": 0.125,
+        "svm_gamma": 0.125,
+
+Best 2
+# XGB
+        "xgb_max_depth": 5,
+        "xgb_n_estimators": 100,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.7,
+        "xgb_colsample_bytree": 0.7,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 1.0,
+        "xgb_reg_lambda": 10.0,
+
+        # LSTM
+        "lstm_hidden_dim": 42,
+        "lstm_num_layers": 1,
+        "lstm_dropout": 0.3,
+        "lstm_learning_rate": 1.20e-06,
+        "lstm_input_noise": 0.775266074,
+        "lstm_batch_size": 128,
+        "lstm_epochs": 20,
+        "lstm_patience": 3,
+
+        # SVM
+        "svm_C": 2048.0,
+        "svm_gamma": 3.05e-05,
+
+Best 3
+# XGB
+        "xgb_max_depth": 3,
+        "xgb_n_estimators": 1000,
+        "xgb_learning_rate": 0.01,
+        "xgb_subsample": 1.0,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 1,
+        "xgb_reg_alpha": 1.0,
+        "xgb_reg_lambda": 1.0,
+
+        # LSTM
+        "lstm_hidden_dim": 20,
+        "lstm_num_layers": 1,
+        "lstm_dropout": 0.5,
+        "lstm_learning_rate": 0.001000532,
+        "lstm_input_noise": 0.827840601,
+        "lstm_batch_size": 128,
+        "lstm_epochs": 20,
+        "lstm_patience": 3,
+
+        # SVM
+        "svm_C": 2.0,
+        "svm_gamma": 0.125,
+
+Dataset Version Base + Rolling Windows + Ratios
+Best 1
+  "xgb_max_depth": 11,
+  "xgb_n_estimators": 500,
+  "xgb_learning_rate": 0.05,
+  "xgb_subsample": 1.0,
+  "xgb_colsample_bytree": 0.5,
+  "xgb_gamma": 1.0,
+  "xgb_reg_alpha": 0.1,
+  "xgb_reg_lambda": 10.0,
+
+  "lstm_hidden_dim": 27,
+  "lstm_num_layers": 2,
+  "lstm_dropout": 0.5,
+  "lstm_learning_rate": 0.005864405,
+  "lstm_input_noise": 0.58440384,
+  "lstm_batch_size": 32,
+  "lstm_epochs": 20,
+  "lstm_patience": 3,
+
+  "svm_C": 8.0,
+  "svm_gamma": 0.125
+
+
+Best 2
+
+  "xgb_max_depth": 7,
+  "xgb_n_estimators": 500,
+  "xgb_learning_rate": 0.05,
+  "xgb_subsample": 1.0,
+  "xgb_colsample_bytree": 0.5,
+  "xgb_gamma": 1.0,
+  "xgb_reg_alpha": 0.1,
+  "xgb_reg_lambda": 100.0,
+
+  "lstm_hidden_dim": 96,
+  "lstm_num_layers": 2,
+  "lstm_dropout": 0.2,
+  "lstm_learning_rate": 1.8e-05,
+  "lstm_input_noise": 0.095966916,
+  "lstm_batch_size": 32,
+  "lstm_epochs": 20,
+  "lstm_patience": 3,
+
+  "svm_C": 8192.0,
+  "svm_gamma": 2
+
+
+
+Best 3
+
+  "xgb_max_depth": 5,
+  "xgb_n_estimators": 100,
+  "xgb_learning_rate": 0.1,
+  "xgb_subsample": 0.5,
+  "xgb_colsample_bytree": 1.0,
+  "xgb_gamma": 0.0,
+  "xgb_reg_alpha": 0.1,
+  "xgb_reg_lambda": 1.0,
+
+  "lstm_hidden_dim": 67,
+  "lstm_num_layers": 1,
+  "lstm_dropout": 0.2,
+  "lstm_learning_rate": 1.04e-05,
+  "lstm_input_noise": 0.577232269,
+  "lstm_batch_size": 64,
+  "lstm_epochs": 20,
+  "lstm_patience": 3,
+
+  "svm_C": 32.0,
+  "svm_gamma": 0.000488281
+
+

@@ -1,0 +1,95 @@
+XGB Dataset version 1
+
+Best1
+"xgb_max_depth": 3,
+        "xgb_n_estimators": 100,
+        "xgb_learning_rate": 0.05,
+        "xgb_subsample": 0.5,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 0.1,
+        "xgb_reg_lambda": 10.0,
+
+Best 2
+"xgb_max_depth": 3,
+        "xgb_n_estimators": 500,
+        "xgb_learning_rate": 0.01,
+        "xgb_subsample": 0.7,
+        "xgb_colsample_bytree": 0.7,
+        "xgb_gamma": 0,
+        "xgb_reg_alpha": 0.1,
+        "xgb_reg_lambda": 10.0,
+
+Best 3
+"xgb_max_depth": 3,
+        "xgb_n_estimators": 100,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.7,
+        "xgb_colsample_bytree": 1.0,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 1.0,
+        "xgb_reg_lambda": 1.0,
+
+Dataset Version Base + Rolling Windows
+
+Best 1
+        "xgb_max_depth": 9,
+        "xgb_n_estimators": 500,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.5,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 1,
+        "xgb_reg_alpha": 0.0,
+        "xgb_reg_lambda": 100.0,
+
+Best 2
+        "xgb_max_depth": 7,
+        "xgb_n_estimators": 1000,
+        "xgb_learning_rate": 0.05,
+        "xgb_subsample": 0.7,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 0,
+        "xgb_reg_alpha": 0.0,
+        "xgb_reg_lambda": 100.0,
+
+Best 3
+        "xgb_max_depth": 3,
+        "xgb_n_estimators": 500,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.5,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 5,
+        "xgb_reg_alpha": 0.0,
+        "xgb_reg_lambda": 1.0,
+
+Dataset Version Base + Rolling Windows + Ratios
+
+Best 1
+        "xgb_max_depth": 9,
+        "xgb_n_estimators": 1000,
+        "xgb_learning_rate": 0.05,
+        "xgb_subsample": 1.0,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 1,
+        "xgb_reg_alpha": 0.1,
+        "xgb_reg_lambda": 100.0,
+
+Best 2
+        "xgb_max_depth": 9,
+        "xgb_n_estimators": 1000,
+        "xgb_learning_rate": 0.05,
+        "xgb_subsample": 1.0,
+        "xgb_colsample_bytree": 0.5,
+        "xgb_gamma": 1,
+        "xgb_reg_alpha": 0.1,
+        "xgb_reg_lambda": 100.0,
+
+Best 3
+        "xgb_max_depth": 5,
+        "xgb_n_estimators": 500,
+        "xgb_learning_rate": 0.1,
+        "xgb_subsample": 0.5,
+        "xgb_colsample_bytree": 0.7,
+        "xgb_gamma": 0,
+        "xgb_reg_alpha": 1.0,
+        "xgb_reg_lambda": 100.0,
